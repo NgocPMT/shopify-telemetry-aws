@@ -32,6 +32,15 @@ PostgreSQL 17 schema managed with [`dbmate`](https://github.com/amacneil/dbmate)
 
 The RDS instance lives in private subnets and is only reachable from the backend EC2 instance. Because the EC2 security group does not expose SSH (port 22), use **AWS Systems Manager (SSM) Session Manager** to port-forward to RDS.
 
+### Quick Run (`scripts/migrate-db.sh`)
+
+`scripts/migrate-db.sh` opens the SSM tunnel automatically, runs `dbmate` (using the local binary or `ghcr.io/amacneil/dbmate:2` via Docker), and closes the tunnel on exit. It auto-loads `scripts/.env` if present and accepts any `dbmate` subcommand (`up` by default):
+
+```bash
+RDS_PASSWORD="<password>" ./scripts/migrate-db.sh status
+RDS_PASSWORD="<password>" ./scripts/migrate-db.sh up
+```
+
 ### Prerequisites
 
 - AWS CLI configured with `ssm:StartSession` permissions
