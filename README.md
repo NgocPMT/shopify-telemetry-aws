@@ -97,7 +97,7 @@ Merges to `main` that pass **Backend CI** automatically trigger [`.github/workfl
 
 ## Workers CD Setup
 
-Merges to `main` that pass **Workers CI** automatically trigger [`.github/workflows/workers-cd.yml`](.github/workflows/workers-cd.yml), package the ARM64 Lambda zip artifact, and pause at the `workers-production` GitHub Environment until at least one reviewer approves deploying to AWS Lambda.
+Merges to `main` that pass **Workers CI** automatically trigger [`.github/workflows/workers-cd.yml`](.github/workflows/workers-cd.yml), package the ARM64 Lambda zip artifact and `linux/arm64` reconciliation worker image, and pause at the `workers-production` GitHub Environment until at least one reviewer approves deploying to AWS Lambda and K3s.
 
 1. **Provision the IAM deploy user and inspect Terraform outputs:**
    ```bash
@@ -115,3 +115,5 @@ Merges to `main` that pass **Workers CI** automatically trigger [`.github/workfl
    * **Environment variables:**
      * `AWS_REGION` (e.g., `ap-southeast-2`)
      * `LAMBDA_FUNCTION_NAME` (from `terraform output -raw webhook_worker_lambda_name`)
+     * `RECONCILIATION_ECR_REPO` (from `terraform output -raw reconciliation_worker_ecr_repository_name`)
+     * `EC2_INSTANCE_ID` (from `terraform output -raw backend_ec2_instance_id`)

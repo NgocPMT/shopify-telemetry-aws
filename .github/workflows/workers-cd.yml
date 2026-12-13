@@ -56,9 +56,45 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  prepare-reconciliation-image:
+    name: Build Reconciliation Worker Image
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      image_tag: ${{ steps.meta.outputs.image_tag }}
+    steps:
+      - name: Checkout target revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || inputs.ref || github.sha }}
+
+      - name: Compute immutable image tag
+        id: meta
+        run: |
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          echo "image_tag=${SHORT_SHA}-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+
+      - name: Build linux/arm64 Docker image and export archive
+        run: |
+          IMAGE_REF="shopify-telemetry-reconciliation-worker:${{ steps.meta.outputs.image_tag }}"
+          docker build --platform linux/arm64 -t "$IMAGE_REF" workers/reconciliation_worker
+          docker save -o reconciliation-worker-image.tar "$IMAGE_REF"
+
+      - name: Upload reconciliation worker image artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: reconciliation-worker-image
+          path: reconciliation-worker-image.tar
+          if-no-files-found: error
+          retention-days: 1
+
   deploy:
-    name: Deploy Webhook Worker to Lambda
-    needs: prepare-artifact
+    name: Deploy Workers to Production
+    needs: [prepare-artifact, prepare-reconciliation-image]
     runs-on: ubuntu-latest
     environment:
       name: workers-production
@@ -74,12 +110,20 @@ jobs:
           name: webhook-worker-zip
           path: dist
 
+      - name: Download reconciliation worker image artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: reconciliation-worker-image
+          path: .
+
       - name: Validate deployment environment variables
         env:
           AWS_REGION: ${{ vars.AWS_REGION }}
           LAMBDA_FUNCTION_NAME: ${{ vars.LAMBDA_FUNCTION_NAME }}
+          RECONCILIATION_ECR_REPO: ${{ vars.RECONCILIATION_ECR_REPO }}
+          EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
         run: |
-          for var_name in AWS_REGION LAMBDA_FUNCTION_NAME; do
+          for var_name in AWS_REGION LAMBDA_FUNCTION_NAME RECONCILIATION_ECR_REPO EC2_INSTANCE_ID; do
             if [ -z "${!var_name:-}" ]; then
               echo "Error: GitHub Environment variable '$var_name' must be set in the 'workers-production' environment." >&2
               exit 1
@@ -100,3 +144,13 @@ jobs:
           AWS_REGION: ${{ vars.AWS_REGION }}
           LAMBDA_FUNCTION_NAME: ${{ vars.LAMBDA_FUNCTION_NAME }}
         run: ./scripts/deploy-webhook-worker.sh
+
+      - name: Push reconciliation image to ECR and deploy CronJob to K3s via SSM
+        env:
+          BUILD_IMAGE: 'false'
+          IMAGE_ARCHIVE: reconciliation-worker-image.tar
+          IMAGE_TAG: ${{ needs.prepare-reconciliation-image.outputs.image_tag }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          ECR_REPO: ${{ vars.RECONCILIATION_ECR_REPO }}
+          EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+        run: ./scripts/deploy-reconciliation-worker.sh
