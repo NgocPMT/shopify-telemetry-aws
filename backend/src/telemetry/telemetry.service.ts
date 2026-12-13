@@ -166,7 +166,7 @@ export class TelemetryService {
           SELECT
             COUNT(*)::int AS order_count,
             COUNT(*) FILTER (WHERE cancelled_at IS NOT NULL)::int AS cancelled_order_count,
-            COUNT(*) FILTER (WHERE financial_status = 'REFUNDED')::int AS refunded_order_count,
+            COUNT(*) FILTER (WHERE UPPER(financial_status) = 'REFUNDED')::int AS refunded_order_count,
             COALESCE(SUM(gross_total_amount), 0)::numeric(12,2)::text AS gross_total_amount,
             COALESCE(SUM(paid_amount), 0)::numeric(12,2)::text AS paid_amount,
             COALESCE(SUM(refunded_amount), 0)::numeric(12,2)::text AS refunded_amount,
@@ -291,7 +291,7 @@ export class TelemetryService {
     return this.getOrSet(cacheKey, async () => {
       const testFilter = query.includeTest ? sql`` : sql`AND is_test = false`;
       const statusFilter = query.financialStatus
-        ? sql`AND financial_status = ${query.financialStatus}`
+        ? sql`AND UPPER(financial_status) = ${query.financialStatus}`
         : sql``;
 
       const [countResult, rowsResult] = await Promise.all([
