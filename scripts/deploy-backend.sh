@@ -55,6 +55,7 @@ echo "==> Rendering K8s manifests..."
 DEPLOY_B64="$(sed "s|\${IMAGE_URI}|${IMAGE_URI}|g" "$REPO_ROOT/k8s/deployment.yaml" | base64 -w0)"
 SERVICE_B64="$(base64 -w0 "$REPO_ROOT/k8s/service.yaml")"
 INGRESS_B64="$(base64 -w0 "$REPO_ROOT/k8s/ingress.yaml")"
+HPA_B64="$(base64 -w0 "$REPO_ROOT/k8s/hpa.yaml")"
 
 REMOTE_SCRIPT=$(cat <<EOF
 set -eu
@@ -76,6 +77,7 @@ trap 'rm -rf "\$TMP_DIR"' EXIT
 echo "${DEPLOY_B64}" | base64 -d > "\$TMP_DIR/deployment.yaml"
 echo "${SERVICE_B64}" | base64 -d > "\$TMP_DIR/service.yaml"
 echo "${INGRESS_B64}" | base64 -d > "\$TMP_DIR/ingress.yaml"
+echo "${HPA_B64}" | base64 -d > "\$TMP_DIR/hpa.yaml"
 
 kubectl apply -f "\$TMP_DIR/"
 kubectl rollout status deployment/backend --timeout=120s
