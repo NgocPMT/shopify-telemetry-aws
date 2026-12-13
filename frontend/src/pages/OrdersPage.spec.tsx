@@ -344,7 +344,9 @@ describe('OrdersPage', () => {
       'MuiChip-colorSuccess',
     );
 
-    const fulfilledChip = screen.getByText('FULFILLED').closest('.MuiChip-root');
+    const fulfilledChip = screen
+      .getByText('FULFILLED')
+      .closest('.MuiChip-root');
     expect(fulfilledChip).toHaveClass('MuiChip-colorSuccess');
 
     const partialChip = screen

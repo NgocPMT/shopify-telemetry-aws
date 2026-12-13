@@ -140,7 +140,9 @@ describe('TelemetryService caching', () => {
 });
 
 describe('TelemetryService status normalization queries', () => {
-  function createCapturingDatabase(rowsQueue: Array<Record<string, unknown>[]>) {
+  function createCapturingDatabase(
+    rowsQueue: Array<Record<string, unknown>[]>,
+  ) {
     const executedSql: string[] = [];
     const driver = new DummyDriver();
     vi.spyOn(driver, 'acquireConnection').mockImplementation(async () => ({
