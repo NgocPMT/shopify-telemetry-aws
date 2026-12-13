@@ -1,0 +1,64 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: reconciliation-worker
+  labels:
+    app: reconciliation-worker
+spec:
+  schedule: "0 1 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app: reconciliation-worker
+        spec:
+          restartPolicy: OnFailure
+          imagePullSecrets:
+            - name: ecr-pull-secret
+          containers:
+            - name: reconciliation-worker
+              image: ${IMAGE_URI}
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: backend-secrets
+                      key: DATABASE_URL
+                - name: SHOPIFY_SHOP_DOMAIN
+                  valueFrom:
+                    secretKeyRef:
+                      name: backend-secrets
+                      key: SHOPIFY_SHOP_DOMAIN
+                - name: SHOPIFY_CLIENT_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: backend-secrets
+                      key: SHOPIFY_CLIENT_ID
+                - name: SHOPIFY_CLIENT_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: backend-secrets
+                      key: SHOPIFY_CLIENT_SECRET
+                - name: SHOPIFY_API_VERSION
+                  valueFrom:
+                    secretKeyRef:
+                      name: backend-secrets
+                      key: SHOPIFY_API_VERSION
+                - name: AWS_REGION
+                  value: "ap-southeast-2"
+                - name: S3_RAW_EVENTS_BUCKET
+                  value: "shopify-telemetry-raw-events-921315580542"
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  cpu: 300m
+                  memory: 256Mi
