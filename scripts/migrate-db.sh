@@ -3,6 +3,10 @@ set -euo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 ENV_FILE="${ENV_FILE:-$REPO_ROOT/scripts/.env}"
+CALLER_HAS_RDS_PASSWORD=false
+CALLER_HAS_DATABASE_URL=false
+[ -n "${RDS_PASSWORD:-}" ] && CALLER_HAS_RDS_PASSWORD=true
+[ -n "${DATABASE_URL:-}" ] && CALLER_HAS_DATABASE_URL=true
 
 if [ -f "$ENV_FILE" ]; then
   while IFS= read -r line || [ -n "$line" ]; do
@@ -105,15 +109,17 @@ then
   exit 1
 fi
 
-TUNNEL_DATABASE_URL="$(python3 - "$LOCAL_PORT" "$RDS_USERNAME" "${RDS_PASSWORD:-}" "$RDS_DB_NAME" "${DATABASE_URL:-}" <<'PY'
+TUNNEL_DATABASE_URL="$(python3 - "$LOCAL_PORT" "$RDS_USERNAME" "${RDS_PASSWORD:-}" "$RDS_DB_NAME" "${DATABASE_URL:-}" "$CALLER_HAS_RDS_PASSWORD" "$CALLER_HAS_DATABASE_URL" <<'PY'
 import sys
-from urllib.parse import parse_qsl, quote, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlparse, urlunparse
 
-local_port, username, password, db_name, raw_url = sys.argv[1:6]
-if raw_url:
+local_port, username, password, db_name, raw_url, caller_pw, caller_url = sys.argv[1:8]
+use_raw_url = (caller_url == "true" and caller_pw == "false") or (bool(raw_url) and not password)
+
+if use_raw_url:
     parsed = urlparse(raw_url)
-    user_part = parsed.username or username
-    pass_part = parsed.password or password
+    user_part = unquote(parsed.username) if parsed.username else username
+    pass_part = unquote(parsed.password) if parsed.password else password
     netloc = f"{quote(user_part, safe='')}"
     if pass_part:
         netloc += f":{quote(pass_part, safe='')}"
@@ -131,8 +137,9 @@ SSM_LOG="$(mktemp)"
 SSM_PID=""
 
 cleanup() {
-  if [ -n "$SSM_PID" ] && kill -0 "$SSM_PID" 2>/dev/null; then
-    kill "$SSM_PID" 2>/dev/null || true
+  if [ -n "$SSM_PID" ]; then
+    pkill -TERM -P "$SSM_PID" 2>/dev/null || true
+    kill -TERM -- "-$SSM_PID" 2>/dev/null || kill -TERM "$SSM_PID" 2>/dev/null || true
     wait "$SSM_PID" 2>/dev/null || true
   fi
   rm -f "$SSM_LOG"
@@ -142,7 +149,7 @@ trap cleanup EXIT INT TERM
 SSM_PARAMS="$(python3 -c 'import json, sys; print(json.dumps({"host": [sys.argv[1]], "portNumber": [sys.argv[2]], "localPortNumber": [sys.argv[3]]}))' "$RDS_HOST" "$RDS_PORT" "$LOCAL_PORT")"
 
 echo "==> Opening SSM tunnel (127.0.0.1:${LOCAL_PORT} -> ${RDS_HOST}:${RDS_PORT} via ${EC2_INSTANCE_ID})..."
-aws ssm start-session \
+setsid aws ssm start-session \
   --region "$AWS_REGION" \
   --target "$EC2_INSTANCE_ID" \
   --document-name AWS-StartPortForwardingSessionToRemoteHost \
