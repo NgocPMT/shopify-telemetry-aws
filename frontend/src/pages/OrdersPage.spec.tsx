@@ -91,15 +91,16 @@ describe('OrdersPage', () => {
     expect(screen.getAllByText('$150.00').length).toBeGreaterThan(0);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/telemetry/orders?limit=20&offset=0&includeTest=true',
+      '/api/telemetry/orders?limit=25&offset=0&includeTest=true',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
+    expect(screen.getByLabelText('Rows per page:')).toHaveTextContent('25');
 
     fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
     expect(await screen.findByText('#1021')).toBeInTheDocument();
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/telemetry/orders?limit=20&offset=20&includeTest=true',
+      '/api/telemetry/orders?limit=25&offset=25&includeTest=true',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
@@ -121,7 +122,7 @@ describe('OrdersPage', () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
-        '/api/telemetry/orders?limit=20&offset=0&financialStatus=REFUNDED&includeTest=true',
+        '/api/telemetry/orders?limit=25&offset=0&financialStatus=REFUNDED&includeTest=true',
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
     });
@@ -134,7 +135,7 @@ describe('OrdersPage', () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenLastCalledWith(
-        '/api/telemetry/orders?limit=20&offset=0&includeTest=true',
+        '/api/telemetry/orders?limit=25&offset=0&includeTest=true',
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
     });
@@ -272,5 +273,83 @@ describe('OrdersPage', () => {
         'Orders service unavailable',
       );
     });
+  });
+
+  it('omits empty Customer column and normalizes lowercase/partial status chips', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.startsWith('/api/health')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ status: 'ok' }), { status: 200 }),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            limit: 25,
+            offset: 0,
+            financialStatus: null,
+            includeTest: true,
+            total: 2,
+            items: [
+              {
+                shopifyOrderId: '3001',
+                orderName: '#3001',
+                currency: 'USD',
+                grossTotalAmount: '50.00',
+                currentTotalAmount: '50.00',
+                paidAmount: '50.00',
+                refundedAmount: '0.00',
+                netRevenueAmount: '50.00',
+                financialStatus: 'paid',
+                fulfillmentStatus: 'fulfilled',
+                cancelledAt: null,
+                isTest: false,
+                shopifyCreatedAt: '2026-12-10T10:00:00.000Z',
+                shopifyUpdatedAt: '2026-12-10T10:05:00.000Z',
+              },
+              {
+                shopifyOrderId: '3002',
+                orderName: '#3002',
+                currency: 'USD',
+                grossTotalAmount: '75.00',
+                currentTotalAmount: '75.00',
+                paidAmount: '75.00',
+                refundedAmount: '0.00',
+                netRevenueAmount: '75.00',
+                financialStatus: 'PAID',
+                fulfillmentStatus: 'PARTIALLY_FULFILLED',
+                cancelledAt: null,
+                isTest: false,
+                shopifyCreatedAt: '2026-12-10T11:00:00.000Z',
+                shopifyUpdatedAt: '2026-12-10T11:05:00.000Z',
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+    });
+
+    renderOrdersRoute();
+
+    expect(await screen.findByText('#3001')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('columnheader', { name: 'Customer' }),
+    ).not.toBeInTheDocument();
+
+    const paidChips = screen.getAllByText('PAID');
+    expect(paidChips).toHaveLength(2);
+    expect(paidChips[0].closest('.MuiChip-root')).toHaveClass(
+      'MuiChip-colorSuccess',
+    );
+
+    const fulfilledChip = screen.getByText('FULFILLED').closest('.MuiChip-root');
+    expect(fulfilledChip).toHaveClass('MuiChip-colorSuccess');
+
+    const partialChip = screen
+      .getByText('PARTIALLY_FULFILLED')
+      .closest('.MuiChip-root');
+    expect(partialChip).toHaveClass('MuiChip-colorWarning');
   });
 });
