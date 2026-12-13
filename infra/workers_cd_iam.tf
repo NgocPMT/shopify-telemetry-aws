@@ -18,6 +18,52 @@ data "aws_iam_policy_document" "workers_cd" {
     ]
     resources = [aws_lambda_function.webhook_worker.arn]
   }
+
+  statement {
+    sid       = "AllowECRAuth"
+    effect    = "Allow"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "AllowECRPushReconciliationImage"
+    effect = "Allow"
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:BatchGetImage",
+      "ecr:CompleteLayerUpload",
+      "ecr:DescribeImages",
+      "ecr:InitiateLayerUpload",
+      "ecr:PutImage",
+      "ecr:UploadLayerPart",
+    ]
+    resources = [aws_ecr_repository.reconciliation_worker.arn]
+  }
+
+  statement {
+    sid       = "AllowDescribeBackendEC2"
+    effect    = "Allow"
+    actions   = ["ec2:DescribeInstances"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid     = "AllowSSMSendCommandToBackend"
+    effect  = "Allow"
+    actions = ["ssm:SendCommand"]
+    resources = [
+      aws_instance.backend.arn,
+      "arn:aws:ssm:${var.aws_region}::document/AWS-RunShellScript",
+    ]
+  }
+
+  statement {
+    sid       = "AllowSSMGetCommandInvocation"
+    effect    = "Allow"
+    actions   = ["ssm:GetCommandInvocation"]
+    resources = ["*"]
+  }
 }
 
 resource "aws_iam_user_policy" "workers_cd" {
