@@ -1,7 +1,15 @@
 import type { ConfigService } from '@nestjs/config';
 import type { Cache } from 'cache-manager';
+import {
+  DummyDriver,
+  Kysely,
+  PostgresAdapter,
+  PostgresIntrospector,
+  PostgresQueryCompiler,
+} from 'kysely';
 import { describe, expect, it, vi } from 'vitest';
 import type { DatabaseService } from '../database/database.service.js';
+import type { DB } from '../database/db.types.js';
 import { TelemetryService } from './telemetry.service.js';
 
 function createMemoryCacheMock(): Cache & {
@@ -128,5 +136,87 @@ describe('TelemetryService caching', () => {
     expect(loader).toHaveBeenCalledTimes(2);
     expect(cache.get).not.toHaveBeenCalled();
     expect(cache.set).not.toHaveBeenCalled();
+  });
+});
+
+describe('TelemetryService status normalization queries', () => {
+  function createCapturingDatabase(
+    rowsQueue: Array<Record<string, unknown>[]>,
+  ) {
+    const executedSql: string[] = [];
+    const driver = new DummyDriver();
+    vi.spyOn(driver, 'acquireConnection').mockImplementation(async () => ({
+      executeQuery: async (compiled: { sql: string }) => {
+        executedSql.push(compiled.sql);
+        return { rows: (rowsQueue.shift() ?? []) as never[] };
+      },
+      streamQuery: async function* () {},
+    }));
+
+    const db = new Kysely<DB>({
+      dialect: {
+        createAdapter: () => new PostgresAdapter(),
+        createDriver: () => driver,
+        createIntrospector: (kysely) => new PostgresIntrospector(kysely),
+        createQueryCompiler: () => new PostgresQueryCompiler(),
+      },
+    });
+
+    return {
+      database: { db } as unknown as DatabaseService,
+      executedSql,
+    };
+  }
+
+  it('uses UPPER(financial_status) when counting refunded orders in getSummary', async () => {
+    const { database, executedSql } = createCapturingDatabase([
+      [
+        {
+          order_count: 2,
+          cancelled_order_count: 0,
+          refunded_order_count: 1,
+          gross_total_amount: '100.00',
+          paid_amount: '100.00',
+          refunded_amount: '50.00',
+          net_revenue_amount: '50.00',
+          currency: 'USD',
+        },
+      ],
+      [{ low_stock_count: 0 }],
+      [{ queued: 0, processed: 2, failed: 0 }],
+    ]);
+
+    const service = new TelemetryService(
+      database,
+      createMemoryCacheMock(),
+      createConfigService(0),
+    );
+
+    await service.getSummary({ days: 30, includeTest: true });
+
+    expect(executedSql[0]).toContain("UPPER(financial_status) = 'REFUNDED'");
+  });
+
+  it('uses UPPER(financial_status) when filtering orders in getOrders', async () => {
+    const { database, executedSql } = createCapturingDatabase([
+      [{ total: 1 }],
+      [],
+    ]);
+
+    const service = new TelemetryService(
+      database,
+      createMemoryCacheMock(),
+      createConfigService(0),
+    );
+
+    await service.getOrders({
+      limit: 25,
+      offset: 0,
+      financialStatus: 'PAID',
+      includeTest: true,
+    });
+
+    expect(executedSql[0]).toContain('UPPER(financial_status) =');
+    expect(executedSql[1]).toContain('UPPER(financial_status) =');
   });
 });

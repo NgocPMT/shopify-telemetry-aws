@@ -25,10 +25,14 @@ const FINANCIAL_STATUS_OPTIONS = [
   'VOIDED',
 ] as const;
 
+function normalizeStatus(status: string): string {
+  return status.trim().toUpperCase();
+}
+
 function getFinancialStatusColor(
   status: string,
 ): 'success' | 'warning' | 'error' | 'default' {
-  switch (status) {
+  switch (normalizeStatus(status)) {
     case 'PAID':
       return 'success';
     case 'PARTIALLY_PAID':
@@ -46,10 +50,10 @@ function getFinancialStatusColor(
 function getFulfillmentStatusColor(
   status: string | null,
 ): 'success' | 'warning' | 'default' {
-  switch (status) {
+  switch (status ? normalizeStatus(status) : null) {
     case 'FULFILLED':
       return 'success';
-    case 'PARTIAL':
+    case 'PARTIALLY_FULFILLED':
       return 'warning';
     default:
       return 'default';
@@ -60,7 +64,7 @@ const ORDER_COLUMNS: AppColumn<TelemetryOrderItemDto>[] = [
   {
     id: 'orderName',
     label: 'Order',
-    width: '20%',
+    width: '18%',
     render: (row) => (
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -79,18 +83,12 @@ const ORDER_COLUMNS: AppColumn<TelemetryOrderItemDto>[] = [
     ),
   },
   {
-    id: 'customer',
-    label: 'Customer',
-    width: '14%',
-    render: () => '—',
-  },
-  {
     id: 'financialStatus',
     label: 'Financial Status',
-    width: '18%',
+    width: '20%',
     render: (row) => (
       <Chip
-        label={row.financialStatus}
+        label={normalizeStatus(row.financialStatus)}
         size="small"
         color={getFinancialStatusColor(row.financialStatus)}
       />
@@ -99,9 +97,11 @@ const ORDER_COLUMNS: AppColumn<TelemetryOrderItemDto>[] = [
   {
     id: 'fulfillmentStatus',
     label: 'Fulfillment Status',
-    width: '16%',
+    width: '28%',
     render: (row) => {
-      const label = row.fulfillmentStatus ?? 'UNFULFILLED';
+      const label = row.fulfillmentStatus
+        ? normalizeStatus(row.fulfillmentStatus)
+        : 'UNFULFILLED';
       return (
         <Chip
           label={label}
@@ -115,7 +115,7 @@ const ORDER_COLUMNS: AppColumn<TelemetryOrderItemDto>[] = [
     id: 'totalAmount',
     label: 'Total',
     align: 'right',
-    width: '12%',
+    width: '14%',
     render: (row) => formatCurrency(row.grossTotalAmount, row.currency),
   },
   {
@@ -131,7 +131,7 @@ export function OrdersPage() {
   const { refreshTick } = useDashboardFilters();
   const [financialStatus, setFinancialStatus] = useState<string>('');
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(20);
+  const [rowsPerPage, setRowsPerPage] = useState(25);
   const [rows, setRows] = useState<TelemetryOrderItemDto[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);

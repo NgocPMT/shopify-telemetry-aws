@@ -40,6 +40,30 @@ WHERE public.orders.shopify_updated_at <= EXCLUDED.shopify_updated_at
 """
 
 
+_FULFILLMENT_STATUS_MAP: dict[str, str] = {
+    "partial": "PARTIALLY_FULFILLED",
+}
+
+
+def _normalize_financial_status(value: Any) -> str:
+    """Normalize Shopify REST financial_status to canonical uppercase enum."""
+    if not isinstance(value, str):
+        return "PENDING"
+    cleaned = value.strip()
+    return cleaned.upper() if cleaned else "PENDING"
+
+
+def _normalize_fulfillment_status(value: Any) -> str | None:
+    """Normalize Shopify REST fulfillment_status to canonical GraphQL enum."""
+    if not isinstance(value, str):
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    lowered = cleaned.lower()
+    return _FULFILLMENT_STATUS_MAP.get(lowered, cleaned.upper())
+
+
 def _to_decimal(value: Any, default: str = "0.00") -> Decimal:
     if value is None or value == "":
         return Decimal(default)
@@ -51,7 +75,7 @@ def _compute_paid_amount(
     gross_total: Decimal,
     financial_status: str,
 ) -> Decimal:
-    if financial_status in ("paid", "partially_refunded", "refunded"):
+    if financial_status in ("PAID", "PARTIALLY_REFUNDED", "REFUNDED"):
         return gross_total
     if payload.get("total_outstanding") is not None:
         outstanding = _to_decimal(payload["total_outstanding"])
@@ -83,7 +107,7 @@ def _compute_refunded_amount(
             return total_refunded
 
     if (
-        financial_status in ("partially_refunded", "refunded")
+        financial_status in ("PARTIALLY_REFUNDED", "REFUNDED")
         and current_total < gross_total
     ):
         return gross_total - current_total
@@ -104,12 +128,14 @@ def process_order_webhook(conn: Any, payload: dict[str, Any], topic: str) -> Non
         payload.get("current_total_price"),
         default=str(gross_total),
     )
-    financial_status = str(payload.get("financial_status") or "pending")
+    financial_status = _normalize_financial_status(payload.get("financial_status"))
     paid_amount = _compute_paid_amount(payload, gross_total, financial_status)
     refunded_amount = _compute_refunded_amount(
         payload, gross_total, current_total, financial_status
     )
-    fulfillment_status = payload.get("fulfillment_status")
+    fulfillment_status = _normalize_fulfillment_status(
+        payload.get("fulfillment_status")
+    )
     cancelled_at = payload.get("cancelled_at")
     is_test = bool(payload.get("test", False))
     shopify_created_at = payload["created_at"]
