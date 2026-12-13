@@ -26,7 +26,7 @@ jobs:
     name: Backend Lint & Format
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/backend-setup
       - uses: ./.github/actions/backend-lint-format
 
@@ -35,7 +35,7 @@ jobs:
     needs: lint-format
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/backend-setup
       - uses: ./.github/actions/backend-typecheck
 
@@ -44,7 +44,7 @@ jobs:
     needs: typecheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/backend-setup
       - uses: ./.github/actions/backend-build
 
@@ -53,7 +53,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/backend-setup
       - uses: ./.github/actions/backend-unit-tests
 
@@ -76,7 +76,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Apply database migrations
         run: |
           docker run --rm --network host \
@@ -97,7 +97,7 @@ jobs:
     needs: integration-tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/backend-setup
       - uses: ./.github/actions/backend-sast
 
@@ -106,7 +106,7 @@ jobs:
     needs: sast
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/backend-setup
       - uses: ./.github/actions/backend-dast
 
