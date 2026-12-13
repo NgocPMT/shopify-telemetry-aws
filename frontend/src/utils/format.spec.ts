@@ -13,6 +13,8 @@ describe('format utilities', () => {
     expect(formatCurrency('1234.5', 'USD')).toBe('$1,234.50');
     expect(formatCurrency('99.9', null)).toBe('$99.90');
     expect(formatCurrency(0, 'EUR')).toBe('€0.00');
+    expect(formatCurrency('5847.00', 'VND')).toBe('₫5,847');
+    expect(formatCurrency('1000.00', 'JPY')).toBe('¥1,000');
   });
 
   it('handles non-numeric currency strings safely', () => {
