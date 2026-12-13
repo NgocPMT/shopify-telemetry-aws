@@ -52,3 +52,8 @@ output "workers_cd_iam_user_name" {
   description = "IAM user name for GitHub Actions workers CD deployments"
   value       = aws_iam_user.workers_cd.name
 }
+
+output "reconciliation_worker_ecr_repository_name" {
+  description = "ECR repository name for the nightly reconciliation worker image"
+  value       = aws_ecr_repository.reconciliation_worker.name
+}
