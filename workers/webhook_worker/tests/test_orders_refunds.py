@@ -134,8 +134,8 @@ def test_process_order_create_upserts_with_stale_guard() -> None:
         Decimal("125.50"),
         Decimal("125.50"),
         Decimal("0.00"),
-        "paid",
-        "fulfilled",
+        "PAID",
+        "FULFILLED",
         None,
         False,
         "2026-01-10T12:00:00Z",
@@ -159,7 +159,7 @@ def test_process_order_cancelled_maps_cancelled_at_and_refunded_amount() -> None
     assert params is not None
     assert params[4] == Decimal("0.00")  # current_total_amount
     assert params[6] == Decimal("125.50")  # refunded_amount
-    assert params[7] == "refunded"
+    assert params[7] == "REFUNDED"
     assert params[9] == "2026-01-12T10:00:00Z"  # cancelled_at
 
 
@@ -300,3 +300,33 @@ def test_handler_dispatches_orders_and_refunds_topics(
     assert "status = 'processed'" in fake_conn.executed[3][0]
     assert "INSERT INTO public.refunds" in fake_conn.executed[4][0]
     assert "status = 'processed'" in fake_conn.executed[5][0]
+
+
+@pytest.mark.parametrize(
+    ("raw_financial", "raw_fulfillment", "expected_financial", "expected_fulfillment"),
+    [
+        ("partially_refunded", "partial", "PARTIALLY_REFUNDED", "PARTIALLY_FULFILLED"),
+        (None, None, "PENDING", None),
+        ("", "", "PENDING", None),
+        (" Paid ", "restocked", "PAID", "RESTOCKED"),
+    ],
+)
+def test_process_order_normalizes_rest_statuses_to_canonical_graphql_enums(
+    raw_financial: str | None,
+    raw_fulfillment: str | None,
+    expected_financial: str,
+    expected_fulfillment: str | None,
+) -> None:
+    conn = FakeConnection()
+    payload = _sample_order_payload(
+        financial_status=raw_financial,
+        fulfillment_status=raw_fulfillment,
+    )
+
+    process_order_webhook(conn, payload, "orders/updated")
+
+    assert len(conn.executed) == 1
+    _, params = conn.executed[0]
+    assert params is not None
+    assert params[7] == expected_financial
+    assert params[8] == expected_fulfillment
