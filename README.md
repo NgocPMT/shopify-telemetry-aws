@@ -94,3 +94,24 @@ Merges to `main` that pass **Backend CI** automatically trigger [`.github/workfl
      * `ECR_REPO` (from `terraform output -raw ecr_repository_name`)
      * `EC2_INSTANCE_ID` (from `terraform output -raw backend_ec2_instance_id`)
      * `DOMAIN_NAME` (optional, defaults to `emercard.id.vn`)
+
+## Workers CD Setup
+
+Merges to `main` that pass **Workers CI** automatically trigger [`.github/workflows/workers-cd.yml`](.github/workflows/workers-cd.yml), package the ARM64 Lambda zip artifact, and pause at the `workers-production` GitHub Environment until at least one reviewer approves deploying to AWS Lambda.
+
+1. **Provision the IAM deploy user and inspect Terraform outputs:**
+   ```bash
+   cd infra
+   terraform apply
+   terraform output
+   ```
+2. **Create IAM access keys:** In AWS IAM, generate an access key for the user reported by `workers_cd_iam_user_name`.
+3. **Configure the `workers-production` GitHub Environment** (`Settings → Environments → New environment` → `workers-production`):
+   * **Required reviewers:** Add at least 1 reviewer.
+   * **Deployment branches and tags:** Restrict to `Selected branches and tags` → `main`.
+   * **Environment secrets:**
+     * `AWS_ACCESS_KEY_ID`
+     * `AWS_SECRET_ACCESS_KEY`
+   * **Environment variables:**
+     * `AWS_REGION` (e.g., `ap-southeast-2`)
+     * `LAMBDA_FUNCTION_NAME` (from `terraform output -raw webhook_worker_lambda_name`)

@@ -1,0 +1,102 @@
+name: Workers CD
+
+on:
+  workflow_run:
+    workflows: ['Workers CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git ref (branch, tag, or SHA) to build and deploy'
+        required: false
+        default: 'main'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workers-cd-production
+  cancel-in-progress: false
+
+jobs:
+  prepare-artifact:
+    name: Build Webhook Worker Package
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.checkout.outputs.commit }}
+    steps:
+      - name: Checkout target revision
+        id: checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || inputs.ref || github.sha }}
+
+      - name: Setup uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: '3.14'
+
+      - name: Build webhook worker deployment package
+        env:
+          ZIP_PATH: dist/webhook-worker.zip
+        run: ./scripts/deploy-webhook-worker.sh --build-only
+
+      - name: Upload webhook worker package artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: webhook-worker-zip
+          path: dist/webhook-worker.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy Webhook Worker to Lambda
+    needs: prepare-artifact
+    runs-on: ubuntu-latest
+    environment:
+      name: workers-production
+    steps:
+      - name: Checkout deploy script revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare-artifact.outputs.sha }}
+
+      - name: Download webhook worker package artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: webhook-worker-zip
+          path: dist
+
+      - name: Validate deployment environment variables
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          LAMBDA_FUNCTION_NAME: ${{ vars.LAMBDA_FUNCTION_NAME }}
+        run: |
+          for var_name in AWS_REGION LAMBDA_FUNCTION_NAME; do
+            if [ -z "${!var_name:-}" ]; then
+              echo "Error: GitHub Environment variable '$var_name' must be set in the 'workers-production' environment." >&2
+              exit 1
+            fi
+          done
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Deploy webhook worker package to AWS Lambda
+        env:
+          BUILD_PACKAGE: 'false'
+          ZIP_PATH: dist/webhook-worker.zip
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          LAMBDA_FUNCTION_NAME: ${{ vars.LAMBDA_FUNCTION_NAME }}
+        run: ./scripts/deploy-webhook-worker.sh

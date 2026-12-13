@@ -22,7 +22,7 @@ jobs:
     name: Frontend Lint & Format
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/frontend-setup
       - uses: ./.github/actions/frontend-lint-format
 
@@ -31,7 +31,7 @@ jobs:
     needs: lint-format
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/frontend-setup
       - uses: ./.github/actions/frontend-typecheck
 
@@ -40,7 +40,7 @@ jobs:
     needs: typecheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/frontend-setup
       - uses: ./.github/actions/frontend-build
 
@@ -49,7 +49,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/frontend-setup
       - uses: ./.github/actions/frontend-unit-tests
 
@@ -58,7 +58,7 @@ jobs:
     needs: unit-tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/frontend-setup
       - uses: ./.github/actions/frontend-integration-tests
 
@@ -67,7 +67,7 @@ jobs:
     needs: integration-tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/frontend-setup
       - uses: ./.github/actions/frontend-sast
 
@@ -76,7 +76,7 @@ jobs:
     needs: sast
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/frontend-setup
       - uses: ./.github/actions/frontend-dast
 

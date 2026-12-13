@@ -35,7 +35,7 @@ jobs:
     steps:
       - name: Checkout target revision
         id: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || inputs.ref || github.sha }}
 
@@ -52,7 +52,7 @@ jobs:
           docker save -o backend-image.tar "$IMAGE_REF"
 
       - name: Upload backend image artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-image
           path: backend-image.tar
@@ -68,12 +68,12 @@ jobs:
       url: https://${{ vars.DOMAIN_NAME || 'emercard.id.vn' }}/api/health
     steps:
       - name: Checkout deploy script revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare-artifact.outputs.sha }}
 
       - name: Download backend image artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: backend-image
           path: .
@@ -92,7 +92,7 @@ jobs:
           done
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}

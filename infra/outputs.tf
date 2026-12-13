@@ -47,3 +47,8 @@ output "webhook_worker_lambda_name" {
   description = "Lambda function name processing queued Shopify webhook events"
   value       = aws_lambda_function.webhook_worker.function_name
 }
+
+output "workers_cd_iam_user_name" {
+  description = "IAM user name for GitHub Actions workers CD deployments"
+  value       = aws_iam_user.workers_cd.name
+}
