@@ -105,8 +105,28 @@ jobs:
     name: Backend DAST
     needs: sast
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: shopify
+          POSTGRES_PASSWORD: shopify
+          POSTGRES_DB: shopify_telemetry
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shopify -d shopify_telemetry"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v7
+      - name: Apply database migrations
+        run: |
+          docker run --rm --network host \
+            -e DATABASE_URL="postgres://shopify:shopify@127.0.0.1:5432/shopify_telemetry?sslmode=disable" \
+            -v "${{ github.workspace }}/db/migrations:/db/migrations:ro" \
+            ghcr.io/amacneil/dbmate:2 --no-dump-schema up
       - uses: ./.github/actions/backend-setup
       - uses: ./.github/actions/backend-dast
 

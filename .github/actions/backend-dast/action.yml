@@ -17,6 +17,8 @@ runs:
         SHOPIFY_CLIENT_ID: dast-placeholder-client-id
         SHOPIFY_CLIENT_SECRET: dast-placeholder-client-secret
         SYNC_ON_STARTUP: 'false'
+        ENABLE_SWAGGER: 'true'
+        SYNC_SECRET: dast-placeholder-sync-secret
       run: |
         set -euo pipefail
         PORT=3000 node dist/main &
@@ -24,7 +26,7 @@ runs:
         trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
 
         for i in $(seq 1 30); do
-          if curl -fsS http://127.0.0.1:3000/api/health >/dev/null; then
+          if curl -fsS http://127.0.0.1:3000/api/health >/dev/null && curl -fsS http://127.0.0.1:3000/api/docs-json >/dev/null; then
             break
           fi
           if [ "$i" -eq 30 ]; then
@@ -36,4 +38,4 @@ runs:
 
         docker run --rm --network host \
           ghcr.io/zaproxy/zaproxy:stable \
-          zap-baseline.py -t http://127.0.0.1:3000/api/health -I
+          zap-api-scan.py -t http://127.0.0.1:3000/api/docs-json -f openapi -I
