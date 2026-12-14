@@ -14,6 +14,7 @@ from workers.webhook_worker.db import (
     mark_webhook_failed,
     mark_webhook_processed,
 )
+from workers.webhook_worker.logging_config import configure_json_logging
 from workers.webhook_worker.processors import (
     process_inventory_item_webhook,
     process_inventory_level_webhook,
@@ -22,6 +23,7 @@ from workers.webhook_worker.processors import (
 )
 from workers.webhook_worker.s3_loader import load_raw_payload
 
+configure_json_logging()
 logger = logging.getLogger(__name__)
 
 TopicProcessor = Callable[[Any, dict[str, Any], str], None]
