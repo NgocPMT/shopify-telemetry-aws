@@ -57,3 +57,23 @@ output "reconciliation_worker_ecr_repository_name" {
   description = "ECR repository name for the nightly reconciliation worker image"
   value       = aws_ecr_repository.reconciliation_worker.name
 }
+
+output "alerts_sns_topic_arn" {
+  description = "SNS topic ARN for regional CloudWatch alarms"
+  value       = aws_sns_topic.alerts.arn
+}
+
+output "alerts_us_east_1_sns_topic_arn" {
+  description = "SNS topic ARN for us-east-1 CloudFront and Route 53 alarms"
+  value       = aws_sns_topic.alerts_us_east_1.arn
+}
+
+output "k3s_containers_log_group_name" {
+  description = "CloudWatch Log Group name for K3s container logs"
+  value       = aws_cloudwatch_log_group.k3s_containers.name
+}
+
+output "route53_health_check_id" {
+  description = "Route 53 health check ID monitoring /api/ready"
+  value       = aws_route53_health_check.api_ready.id
+}
