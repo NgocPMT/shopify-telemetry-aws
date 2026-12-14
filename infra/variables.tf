@@ -119,3 +119,14 @@ variable "sync_secret" {
   sensitive   = true
   description = "Shared secret for X-Sync-Secret header on /api/sync"
 }
+
+variable "alert_email" {
+  type        = string
+  default     = null
+  description = "Optional email address subscribed to CloudWatch alarm SNS topics"
+
+  validation {
+    condition     = var.alert_email == null || can(regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", var.alert_email))
+    error_message = "alert_email must be null or a valid email address."
+  }
+}
