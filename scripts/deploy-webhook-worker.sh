@@ -58,10 +58,7 @@ if [ "$BUILD_PACKAGE" = "true" ]; then
     "psycopg[binary]>=3.2.0"
 
   echo "==> Copying webhook_worker package..."
-  cp "$REPO_ROOT/workers/webhook_worker/__init__.py" "$BUILD_DIR/workers/webhook_worker/"
-  cp "$REPO_ROOT/workers/webhook_worker/db.py" "$BUILD_DIR/workers/webhook_worker/"
-  cp "$REPO_ROOT/workers/webhook_worker/handler.py" "$BUILD_DIR/workers/webhook_worker/"
-  cp "$REPO_ROOT/workers/webhook_worker/s3_loader.py" "$BUILD_DIR/workers/webhook_worker/"
+  cp "$REPO_ROOT/workers/webhook_worker/"*.py "$BUILD_DIR/workers/webhook_worker/"
   cp -R "$REPO_ROOT/workers/webhook_worker/processors" "$BUILD_DIR/workers/webhook_worker/"
   find "$BUILD_DIR" -type d \( -name "__pycache__" -o -name ".pytest_cache" \) -exec rm -rf {} +
 
