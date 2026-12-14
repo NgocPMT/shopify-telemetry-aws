@@ -17,6 +17,7 @@ from workers.reconciliation_worker.db import (
     reconcile_orders,
     upsert_reconciliation_report,
 )
+from workers.reconciliation_worker.logging_config import configure_json_logging
 from workers.reconciliation_worker.report_s3 import upload_daily_report
 from workers.reconciliation_worker.shopify_client import ShopifyClient
 
@@ -107,10 +108,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     """Parse CLI args, run reconciliation, and return exit code."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
+    configure_json_logging(logging.INFO)
     args = _parse_args(argv)
 
     try:
