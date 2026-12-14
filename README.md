@@ -21,6 +21,7 @@ Source diagram: [`docs/aws-architecture.drawio`](docs/aws-architecture.drawio)
 - **Backend API:** NestJS, TypeScript, Kysely (K3s on ARM64 EC2)
 - **Workers:** Python 3.14 on AWS Lambda (webhook ETL) and Kubernetes `CronJob` (nightly reconciliation)
 - **Data & Messaging:** Amazon RDS (PostgreSQL 17), Amazon SQS (with DLQ), Amazon S3
+- **Monitoring & Alerting:** Amazon CloudWatch (Alarms, Logs, Dashboard, CloudWatch Agent, Fluent Bit), Amazon SNS, Route 53 Health Checks
 - **Infrastructure & Delivery:** Terraform, Docker, Amazon ECR, AWS SSM, GitHub Actions
 
 ## Repository Structure
@@ -49,3 +50,9 @@ Source diagram: [`docs/aws-architecture.drawio`](docs/aws-architecture.drawio)
 - Multi-tenant store support or Shopify App Store billing
 - Multi-node high availability (runs on a single K3s EC2 node to minimize cost)
 - Order fulfillment, shipping labels, or writing data back to Shopify
+
+## Monitoring & Alerting
+
+- **Configuration:** Defined in [`infra/monitoring.tf`](infra/monitoring.tf), [`infra/cloudwatch-agent-config.json`](infra/cloudwatch-agent-config.json), and [`k8s/fluent-bit.yaml`](k8s/fluent-bit.yaml).
+- **Email Alerts:** Set `alert_email` in `infra/terraform.tfvars` before `terraform apply`, then confirm **both** SNS subscription emails (`ap-southeast-2` for EC2/RDS/SQS/Lambda/K3s alarms and `us-east-1` for CloudFront/Route 53 alarms).
+- **Dashboard & Logs:** View metrics in the `shopify-telemetry-overview` CloudWatch dashboard and structured JSON container logs in `/aws/k3s/shopify-telemetry/containers` (plus Lambda logs in `/aws/lambda/shopify-telemetry-webhook-worker`).
