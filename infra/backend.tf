@@ -54,6 +54,11 @@ resource "aws_iam_role_policy_attachment" "ecr_pull" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPullOnly"
 }
 
+resource "aws_iam_role_policy_attachment" "cloudwatch_agent" {
+  role       = aws_iam_role.ec2_backend.name
+  policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
+}
+
 data "aws_iam_policy_document" "ec2_webhook_ingest" {
   statement {
     sid    = "AllowWebhookRawEventsAndQueue"
@@ -132,7 +137,22 @@ resource "aws_instance" "backend" {
       SHOPIFY_API_VERSION: ${base64encode(var.shopify_api_version)}
       SYNC_SECRET: ${base64encode(var.sync_secret)}
     SECRET_EOF
+
+    curl -fsSL -o /tmp/amazon-cloudwatch-agent.deb \
+      https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/arm64/latest/amazon-cloudwatch-agent.deb
+    dpkg -i -E /tmp/amazon-cloudwatch-agent.deb
+    rm -f /tmp/amazon-cloudwatch-agent.deb
+    echo '${base64encode(file("${path.module}/cloudwatch-agent-config.json"))}' | base64 -d \
+      > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+    /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+      -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
   EOF
+
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 2
+  }
 
   root_block_device {
     volume_size = var.backend_root_volume_size
