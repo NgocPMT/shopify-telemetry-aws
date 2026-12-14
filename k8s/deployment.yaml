@@ -24,6 +24,8 @@ spec:
           env:
             - name: PORT
               value: "3000"
+            - name: LOG_FORMAT
+              value: "json"
             - name: SYNC_ON_STARTUP
               value: "false"
             - name: DATABASE_URL
