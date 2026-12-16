@@ -2,6 +2,8 @@
 
 A single-tenant Shopify telemetry application that ingests store orders, refunds, and inventory updates in real time, archives raw events, reconciles daily totals, and serves sales and stock metrics on a web dashboard.
 
+![Dashboard](docs/dashboard.png)
+
 ## Architecture
 
 ![AWS Architecture](docs/aws-architecture.png)
